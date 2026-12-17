@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import {
   FiMail,
@@ -17,12 +17,12 @@ import {
   FiArrowLeft,
 } from "react-icons/fi";
 
-import { FcGoogle } from "react-icons/fc";
-import { authClient } from "@/lib/auth-client";
+import { useLoginMutation } from "@/redux/api/authApi";
+import { useSelector } from "react-redux";
+import { getSafeReturnTo } from "@/constants/roleRoutes";
 
 export default function LoginPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -32,8 +32,18 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
+  const [login] = useLoginMutation();
+  const { user, initialized } = useSelector((state) => state.auth);
+
+  useEffect(() => {
+    if (initialized && user) {
+      const savedReturnTo = window.sessionStorage.getItem("virtual-bank:returnTo");
+      const destination = getSafeReturnTo(user.role, savedReturnTo);
+      window.sessionStorage.removeItem("virtual-bank:returnTo");
+      router.replace(destination);
+    }
+  }, [initialized, router, user]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -48,18 +58,15 @@ export default function LoginPage() {
 
   // Redirect according to authenticated user's role
   const getDashboardPath = (role) => {
-    switch (role?.toLowerCase()) {
-      case "admin":
-        return "/admin/dashboard";
-
-      case "bank_staff":
-        return "/staff/dashboard";
-
-      case "customer":
+    switch (role) {
+      case "ADMIN":
+        return "/admin";
+      case "BANK_STAFF":
+        return "/staff";
+      case "CUSTOMER":
         return "/dashboard";
-
       default:
-        return "/";
+        return null;
     }
   };
 
@@ -74,20 +81,12 @@ export default function LoginPage() {
     try {
       setLoading(true);
 
-      const { data, error: authError } = await authClient.signIn.email({
+      const data = await login({
         email: formData.email.trim().toLowerCase(),
         password: formData.password,
-        rememberMe,
-      });
+      }).unwrap();
 
-      if (authError) {
-        throw new Error(authError.message || "Invalid email or password.");
-      }
-
-      // Get authenticated user information
-      const sessionResult = await authClient.getSession();
-
-      const user = sessionResult?.data?.user || data?.user;
+      const user = data?.data?.user;
 
       if (!user) {
         throw new Error("Unable to retrieve your account information.");
@@ -95,34 +94,22 @@ export default function LoginPage() {
 
       const destination = getDashboardPath(user.role);
 
-      if (destination === "/") {
+      if (!destination) {
         throw new Error(
           "Your account role is not configured. Please contact support.",
         );
       }
-
-      router.replace(destination);
+      const savedReturnTo = window.sessionStorage.getItem("virtual-bank:returnTo");
+      const safeDestination = getSafeReturnTo(user.role, savedReturnTo);
+      window.sessionStorage.removeItem("virtual-bank:returnTo");
+      router.replace(safeDestination);
       router.refresh();
     } catch (err) {
-      setError(err.message || "Login failed. Please try again.");
+      setError(
+        err?.data?.message || err?.message || "Login failed. Please try again.",
+      );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleGoogleLogin = async () => {
-    setError("");
-
-    try {
-      setGoogleLoading(true);
-
-      await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/dashboard",
-      });
-    } catch (err) {
-      setError(err.message || "Google login failed.");
-      setGoogleLoading(false);
     }
   };
 
@@ -203,7 +190,7 @@ export default function LoginPage() {
 
           {/* Footer */}
           <div className="relative z-10 flex items-center justify-between border-t border-white/10 px-12 py-7 text-xs text-slate-400 xl:px-16">
-            <p>© {new Date().getFullYear()} Virtual Bank</p>
+            <p>© 2026 Virtual Bank</p>
             <p>Banking Made Smarter.</p>
           </div>
         </section>
@@ -260,28 +247,6 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Google Login */}
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              disabled={googleLoading || loading}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white py-3.5 text-sm font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <FcGoogle size={21} />
-              {googleLoading ? "Connecting..." : "Continue with Google"}
-            </button>
-
-            {/* Divider */}
-            <div className="my-7 flex items-center gap-4">
-              <div className="h-px flex-1 bg-slate-200" />
-
-              <span className="text-xs font-medium text-slate-400">
-                OR CONTINUE WITH EMAIL
-              </span>
-
-              <div className="h-px flex-1 bg-slate-200" />
-            </div>
-
             {/* Login Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Email */}
@@ -321,7 +286,7 @@ export default function LoginPage() {
                   </label>
 
                   <Link
-                    href="/forgot-password"
+                    href="/auth/forgot-password"
                     className="text-xs font-semibold text-blue-600 transition hover:text-blue-800"
                   >
                     Forgot password?
@@ -382,7 +347,7 @@ export default function LoginPage() {
               {/* Submit */}
               <button
                 type="submit"
-                disabled={loading || googleLoading}
+                disabled={loading}
                 className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 py-4 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:from-blue-700 hover:to-blue-800 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
               >
                 {loading ? "Signing in..." : "Sign In to Your Account"}
@@ -398,7 +363,7 @@ export default function LoginPage() {
 
             {/* Register */}
             <p className="mt-8 text-center text-sm text-slate-500">
-              Don't have an account?{" "}
+              Don&apos;t have an account?{" "}
               <Link
                 href="/auth/signup"
                 className="font-bold text-blue-600 transition hover:text-blue-800"

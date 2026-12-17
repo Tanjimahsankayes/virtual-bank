@@ -66,7 +66,7 @@ const Banner = () => {
             {/* CTA */}
             <div className="mt-10 flex flex-col gap-4 sm:flex-row">
               <Link
-                href="/register"
+                href="/auth/signup"
                 className="group inline-flex items-center justify-center gap-3 rounded-xl bg-blue-600 px-8 py-4 font-semibold text-white shadow-lg shadow-blue-600/25 transition duration-300 hover:-translate-y-1 hover:bg-blue-500"
               >
                 Open Your Account
@@ -74,7 +74,7 @@ const Banner = () => {
               </Link>
 
               <Link
-                href="/login"
+                href="/auth/signin"
                 className="inline-flex items-center justify-center gap-3 rounded-xl border border-white/20 bg-white/[0.07] px-8 py-4 font-semibold text-white backdrop-blur-xl transition hover:bg-white/15"
               >
                 <FiPlay className="text-blue-300" />

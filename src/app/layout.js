@@ -1,6 +1,9 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
+import Footer from "../components/Footer";
+import ReduxProvider from "@/redux/provider";
+import { Suspense } from "react";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,9 +26,16 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="">
-        <Navbar></Navbar>
-        {children}
+      <body>
+        <ReduxProvider>
+          <Suspense fallback={<div className="h-[76px] border-b border-slate-200 bg-white" />}>
+            <Navbar />
+          </Suspense>
+          <Suspense fallback={<div className="min-h-[400px]" />}>
+            {children}
+          </Suspense>
+          <Footer />
+        </ReduxProvider>
       </body>
     </html>
   );

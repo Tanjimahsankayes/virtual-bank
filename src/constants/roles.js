@@ -1,0 +1,5 @@
+export const USER_ROLES = {
+  CUSTOMER: "CUSTOMER",
+  BANK_STAFF: "BANK_STAFF",
+  ADMIN: "ADMIN",
+};

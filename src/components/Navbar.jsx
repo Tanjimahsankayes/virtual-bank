@@ -4,87 +4,84 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import {
-  FiGrid,
-  FiCreditCard,
-  FiRepeat,
-  FiActivity,
-  FiBriefcase,
-  FiUsers,
-  FiUserCheck,
-  FiFileText,
-  FiBarChart2,
-  FiSettings,
   FiLogOut,
   FiMenu,
   FiX,
   FiChevronDown,
 } from "react-icons/fi";
-import { authClient } from "@/lib/auth-client";
-
-
-const roleNavigation = {
-  customer: [
-    { name: "Dashboard", href: "/dashboard", icon: FiGrid },
-    { name: "My Accounts", href: "/accounts", icon: FiCreditCard },
-    { name: "Transfers", href: "/transfers", icon: FiRepeat },
-    { name: "Transactions", href: "/transactions", icon: FiActivity },
-    { name: "Loans", href: "/loans", icon: FiBriefcase },
-  ],
-
-  bank_staff: [
-    { name: "Dashboard", href: "/staff/dashboard", icon: FiGrid },
-    { name: "Customers", href: "/staff/customers", icon: FiUsers },
-    { name: "Accounts", href: "/staff/accounts", icon: FiCreditCard },
-    { name: "Transactions", href: "/staff/transactions", icon: FiActivity },
-    { name: "Loan Requests", href: "/staff/loans", icon: FiBriefcase },
-  ],
-
-  admin: [
-    { name: "Dashboard", href: "/admin/dashboard", icon: FiGrid },
-    { name: "Users", href: "/admin/users", icon: FiUsers },
-    { name: "Staff", href: "/admin/staff", icon: FiUserCheck },
-    { name: "Accounts", href: "/admin/accounts", icon: FiCreditCard },
-    { name: "Transactions", href: "/admin/transactions", icon: FiActivity },
-    { name: "Loans", href: "/admin/loans", icon: FiBriefcase },
-    { name: "Reports", href: "/admin/reports", icon: FiBarChart2 },
-  ],
-};
+import { FaRegCircleUser } from "react-icons/fa6";
+import { useDispatch, useSelector } from "react-redux";
+import { useLogoutMutation } from "@/redux/api/authApi";
+import { USER_ROLES } from "@/constants/roles";
+import { getRoleDashboard } from "@/constants/roleRoutes";
+import { FiGrid, FiUser, FiUsers, FiCreditCard, FiActivity, FiBriefcase, FiBarChart2, FiBell } from "react-icons/fi";
+import { useHydrated } from "@/utils/useHydrated";
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const dispatch = useDispatch();
+  const { user, initialized } = useSelector((state) => state.auth);
+  const [logout] = useLogoutMutation();
 
-  const { data: session, isPending } = authClient.useSession();
-
+  const hasMounted = useHydrated();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
-  const user = session?.user;
-  const role = user?.role?.toLowerCase();
+  const role = user?.role;
 
   const isAuthenticated = !!user;
 
-  const navigation = roleNavigation[role] || [];
+  const navigation =
+    role === USER_ROLES.CUSTOMER
+      ? [
+          { name: "Dashboard", href: "/dashboard", icon: FiGrid },
+          { name: "Profile", href: "/dashboard/profile", icon: FiUser },
+        ]
+      : role === USER_ROLES.BANK_STAFF
+        ? [
+            { name: "Dashboard", href: "/staff", icon: FiGrid },
+            { name: "Customers", href: "/staff/customers", icon: FiUsers },
+            { name: "Accounts", href: "/staff/accounts", icon: FiCreditCard },
+            { name: "Transactions", href: "/staff/transactions", icon: FiActivity },
+            { name: "Loans", href: "/staff/loans", icon: FiBriefcase },
+          ]
+        : role === USER_ROLES.ADMIN
+            ? [
+                { name: "Dashboard", href: "/admin", icon: FiGrid },
+                { name: "Customers", href: "/admin/customers", icon: FiUsers },
+                { name: "Accounts", href: "/admin/accounts", icon: FiCreditCard },
+                { name: "Transactions", href: "/admin/transactions", icon: FiActivity },
+                { name: "Loans", href: "/admin/loans", icon: FiBriefcase },
+                { name: "Audit", href: "/admin/audit", icon: FiBarChart2 },
+                { name: "Notifications", href: "/admin/notifications", icon: FiBell },
+              ]
+          : [];
 
   const isActive = (href) =>
     pathname === href || pathname.startsWith(`${href}/`);
 
   const handleSignOut = async () => {
     try {
-      await authClient.signOut();
+      await logout().unwrap();
       setProfileOpen(false);
       setMobileOpen(false);
     } catch (error) {
       console.error("Sign out failed:", error);
+    } finally {
+      dispatch({ type: "auth/clearAuth" });
+      router.replace("/auth/signin");
     }
   };
 
   // Avoid showing incorrect navigation while checking session
-  if (isPending) {
+  if (!hasMounted || !initialized) {
     return (
-      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-[76px] max-w-[1600px] items-center px-5 lg:px-10">
+      <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur-xl">
+        <nav className="mx-auto flex h-[76px] max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-10">
           <Image
             src="/logo.png"
             alt="Virtual Bank"
@@ -93,7 +90,7 @@ export default function Navbar() {
             priority
             className="h-12 w-auto object-contain"
           />
-        </div>
+        </nav>
       </header>
     );
   }
@@ -103,7 +100,7 @@ export default function Navbar() {
       <nav className="mx-auto flex h-[76px] max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-10">
         {/* Logo */}
         <Link
-          href={isAuthenticated ? navigation[0]?.href || "/" : "/"}
+          href={isAuthenticated ? getRoleDashboard(role) || "/" : "/"}
           className="shrink-0"
         >
           <Image
@@ -172,12 +169,12 @@ export default function Navbar() {
                 className="flex items-center gap-2 rounded-xl p-2 transition hover:bg-slate-50"
               >
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-700 text-sm font-bold text-white">
-                  {user.name?.charAt(0)?.toUpperCase() || "U"}
+                  {user.firstName?.charAt(0)?.toUpperCase() || "U"}
                 </div>
 
                 <div className="hidden text-left sm:block">
                   <p className="max-w-28 truncate text-sm font-bold text-slate-800">
-                    {user.name || "User"}
+                    {`${user.firstName || ""} ${user.lastName || ""}`.trim() || "User"}
                   </p>
                   <p className="text-[11px] capitalize text-slate-400">
                     {role?.replace("_", " ") || "User"}
@@ -196,22 +193,43 @@ export default function Navbar() {
                 <div className="absolute right-0 top-14 z-50 w-56 rounded-2xl border border-slate-100 bg-white p-2 shadow-xl">
                   <div className="border-b border-slate-100 px-3 py-3">
                     <p className="truncate text-sm font-bold text-slate-900">
-                      {user.name}
+                      {`${user.firstName || ""} ${user.lastName || ""}`.trim() || "User"}
                     </p>
                     <p className="truncate text-xs text-slate-400">
                       {user.email}
                     </p>
                   </div>
 
-                  <Link
-                    href="/settings"
-                    onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-slate-600 hover:bg-blue-50 hover:text-blue-600"
-                  >
-                    <FiSettings size={17} />
-                    Settings
-                  </Link>
-
+                  {role === USER_ROLES.CUSTOMER && (
+                    <Link
+                      href="/dashboard/profile"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-slate-600 hover:bg-blue-50 hover:text-blue-600"
+                    >
+                      <FaRegCircleUser size={17} />
+                      Profile
+                    </Link>
+                  )}
+                  {role === USER_ROLES.BANK_STAFF && (
+                    <Link
+                      href="/staff/profile"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-slate-600 hover:bg-blue-50 hover:text-blue-600"
+                    >
+                      <FaRegCircleUser size={17} />
+                      Profile
+                    </Link>
+                  )}
+                  {role === USER_ROLES.ADMIN && (
+                    <Link
+                      href="/admin/profile"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-slate-600 hover:bg-blue-50 hover:text-blue-600"
+                    >
+                      <FaRegCircleUser size={17} />
+                      Profile
+                    </Link>
+                  )}
                   <button
                     onClick={handleSignOut}
                     className="flex w-full items-center gap-3 rounded-lg border-t border-slate-100 px-3 py-3 text-sm font-semibold text-red-500 hover:bg-red-50"
@@ -241,11 +259,11 @@ export default function Navbar() {
         <div className="border-t border-slate-100 bg-white px-4 py-4 shadow-lg xl:hidden">
           <div className="mb-4 flex items-center gap-3 rounded-xl bg-blue-50 p-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 font-bold text-white">
-              {user.name?.charAt(0)?.toUpperCase() || "U"}
+              {user.firstName?.charAt(0)?.toUpperCase() || "U"}
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-slate-800">
-                {user.name}
+                {`${user.firstName || ""} ${user.lastName || ""}`.trim() || "User"}
               </p>
               <p className="text-xs capitalize text-blue-600">
                 {role?.replace("_", " ")}

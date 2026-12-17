@@ -29,6 +29,10 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## Protected dashboard navigation
+
+The customer, staff, and admin route trees render a hidden, data-free route shell while the client session is restored. `AuthGuard` keeps that shell inaccessible until the user and role are checked, and RTK Query waits for session bootstrap before sending protected requests. Backend authentication and role authorization remain authoritative. This lets Next.js render and validate protected page segments without opting them out of instant-navigation checks.
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.

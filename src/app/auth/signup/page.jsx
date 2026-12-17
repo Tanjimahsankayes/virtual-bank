@@ -18,14 +18,15 @@ import {
   FiCheck,
 } from "react-icons/fi";
 
-import { FcGoogle } from "react-icons/fc";
-import { authClient } from "@/lib/auth-client";
+import { useRegisterMutation } from "@/redux/api/authApi";
+import { isStrongPassword } from "@/utils/validation";
 
 export default function RegisterPage() {
   const router = useRouter();
 
   const [formData, setFormData] = useState({
-    name: "",
+    firstName: "",
+    lastName: "",
     email: "",
     password: "",
     confirmPassword: "",
@@ -35,9 +36,9 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [register] = useRegisterMutation();
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -52,35 +53,31 @@ export default function RegisterPage() {
 
   // Password strength
   const passwordChecks = [
-    formData.password.length >= 8,
+    formData.password.length >= 12,
     /[A-Z]/.test(formData.password),
     /[a-z]/.test(formData.password),
-    /[0-9]/.test(formData.password),
+    /\d/.test(formData.password),
     /[^A-Za-z0-9]/.test(formData.password),
   ];
-
   const strength = passwordChecks.filter(Boolean).length;
-
-  const strengthLabel = ["Very weak", "Weak", "Fair", "Good", "Strong"][
-    strength
-  ];
+  const strengthLabel = ["Very weak", "Weak", "Fair", "Good", "Strong"][strength];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setSuccess("");
 
-    if (!formData.name.trim()) {
-      return setError("Please enter your full name.");
+    if (!formData.firstName.trim() || !formData.lastName.trim()) {
+      return setError("Please enter your first and last name.");
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       return setError("Please enter a valid email address.");
     }
 
-    if (strength < 3) {
+    if (!isStrongPassword(formData.password)) {
       return setError(
-        "Please create a stronger password with at least 8 characters.",
+        "Password must be 12+ characters and include uppercase, lowercase, number, and symbol.",
       );
     }
 
@@ -95,51 +92,21 @@ export default function RegisterPage() {
     try {
       setLoading(true);
 
-      const { data, error: authError } = await authClient.signUp.email({
-        name: formData.name.trim(),
+      await register({
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
         email: formData.email.trim().toLowerCase(),
         password: formData.password,
-        callbackURL: "/dashboard",
-      });
+      }).unwrap();
 
-      if (authError) {
-        throw new Error(authError.message || "Unable to create your account.");
-      }
-
-      if (data?.user) {
-        setSuccess("Your account has been created successfully!");
-
-        router.push("/dashboard");
-        router.refresh();
-      } else {
-        setSuccess(
-          "Registration successful. Please check your email if verification is required.",
-        );
-      }
+      setSuccess("Your account has been created successfully.");
+      router.push("/auth/signin");
     } catch (err) {
-      setError(err.message || "Something went wrong. Please try again.");
+      setError(
+        err?.data?.message || err?.message || "Something went wrong. Please try again.",
+      );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleGoogleSignup = async () => {
-    setError("");
-
-    try {
-      setGoogleLoading(true);
-
-      const { error: authError } = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/dashboard",
-      });
-
-      if (authError) {
-        throw new Error(authError.message);
-      }
-    } catch (err) {
-      setError(err.message || "Google signup failed.");
-      setGoogleLoading(false);
     }
   };
 
@@ -223,7 +190,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="relative z-10 flex items-center justify-between border-t border-white/10 px-12 py-7 text-xs text-slate-400 xl:px-16">
-            <p>© {new Date().getFullYear()} Virtual Bank</p>
+            <p>© 2026 Virtual Bank</p>
             <p>Banking Made Smarter.</p>
           </div>
         </section>
@@ -282,50 +249,42 @@ export default function RegisterPage() {
               </div>
             )}
 
-            {/* Google Signup */}
-            <button
-              type="button"
-              onClick={handleGoogleSignup}
-              disabled={googleLoading || loading}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white py-3.5 text-sm font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <FcGoogle size={21} />
-              {googleLoading ? "Connecting..." : "Continue with Google"}
-            </button>
-
-            {/* Divider */}
-            <div className="my-7 flex items-center gap-4">
-              <div className="h-px flex-1 bg-slate-200" />
-              <span className="text-xs font-medium text-slate-400">
-                OR SIGN UP WITH EMAIL
-              </span>
-              <div className="h-px flex-1 bg-slate-200" />
-            </div>
-
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Full Name */}
-              <div>
-                <label
-                  htmlFor="name"
-                  className="mb-2 block text-sm font-semibold text-slate-700"
-                >
-                  Full name
-                </label>
-
-                <div className="relative">
-                  <FiUser className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="firstName" className="mb-2 block text-sm font-semibold text-slate-700">
+                    First name
+                  </label>
+                  <div className="relative">
+                    <FiUser className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="firstName"
+                      name="firstName"
+                      type="text"
+                      autoComplete="given-name"
+                      placeholder="First name"
+                      value={formData.firstName}
+                      onChange={handleChange}
+                      required
+                      className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="lastName" className="mb-2 block text-sm font-semibold text-slate-700">
+                    Last name
+                  </label>
                   <input
-                    id="name"
-                    name="name"
+                    id="lastName"
+                    name="lastName"
                     type="text"
-                    autoComplete="name"
-                    placeholder="Enter your full name"
-                    value={formData.name}
+                    autoComplete="family-name"
+                    placeholder="Last name"
+                    value={formData.lastName}
                     onChange={handleChange}
                     required
-                    className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                    className="w-full rounded-xl border border-slate-200 bg-white py-3.5 px-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                   />
                 </div>
               </div>
@@ -424,7 +383,7 @@ export default function RegisterPage() {
                     </div>
 
                     <p className="mt-2 text-[11px] leading-5 text-slate-400">
-                      Use 8+ characters with uppercase, lowercase, numbers and
+                      Use 12+ characters with uppercase, lowercase, numbers and
                       symbols.
                     </p>
                   </div>
@@ -499,28 +458,15 @@ export default function RegisterPage() {
                 />
 
                 <span className="text-xs leading-6 text-slate-500">
-                  I agree to the{" "}
-                  <Link
-                    href="/terms"
-                    className="font-semibold text-blue-600 hover:underline"
-                  >
-                    Terms and Conditions
-                  </Link>{" "}
-                  and{" "}
-                  <Link
-                    href="/privacy"
-                    className="font-semibold text-blue-600 hover:underline"
-                  >
-                    Privacy Policy
-                  </Link>
-                  .
+                  I agree to the Virtual Bank Terms and Conditions and Privacy
+                  Policy.
                 </span>
               </label>
 
               {/* Submit */}
               <button
                 type="submit"
-                disabled={loading || googleLoading}
+                disabled={loading}
                 className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 py-4 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:from-blue-700 hover:to-blue-800 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
               >
                 {loading ? "Creating account..." : "Create Account"}
@@ -538,7 +484,7 @@ export default function RegisterPage() {
             <p className="mt-7 text-center text-sm text-slate-500">
               Already have an account?{" "}
               <Link
-                href="/login"
+                href="/auth/signin"
                 className="font-bold text-blue-600 transition hover:text-blue-800"
               >
                 Sign in
